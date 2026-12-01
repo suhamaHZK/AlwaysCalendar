@@ -1,16 +1,16 @@
 # AGENTS.md
 
-AI コーディングエージェント向けの作業メモ。仕様の正本は [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)。
+このリポジトリをフォークして開発する人、およびその AI コーディングエージェント向けのメモです。仕様の正本は [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) です。
 
 ## プロジェクト概要
 
-常時表示向けの卓上カレンダー。予定管理や Google カレンダー連携は行わない。広告・課金なし。UI は日本語のみ。
+常時表示向けの卓上カレンダーです。予定管理や Google カレンダー連携は行いません。広告・課金はありません。UI は日本語のみです。ライセンスは **MIT**（[`LICENSE`](LICENSE)）。改変・再配布は可能ですが、ライセンス全文と既存の著作権表示を残してください。
 
 | 項目 | 内容 |
 |------|------|
-| 表示名（ランチャー） | 卓常カレンダー |
+| 表示名（ランチャー） | 卓常カレンダー（`app/src/main/res/values/strings.xml` の `app_name`） |
 | 正式名称／ストア名 | 卓常カレンダー 祝日付き |
-| applicationId | `com.kmmm_engineering.alwayscalendar` |
+| applicationId / namespace | `com.kmmm_engineering.alwayscalendar`（`app/build.gradle.kts`） |
 | スタック | Kotlin / Jetpack Compose、AGP 8.7.x、Kotlin 2.0.x、Compose BOM 2024.10.01、DataStore Preferences、Material 3 |
 | 対象 | Android 10（API 29）以上、compileSdk / targetSdk 36 |
 
@@ -23,7 +23,7 @@ AI コーディングエージェント向けの作業メモ。仕様の正本�
 - `app/src/main/java/com/kmmm_engineering/alwayscalendar/`
   - `MainActivity.kt` / `AlwaysCalendarApp.kt` — エントリと設定・祝日・平日通知の監視
   - `ui/` — `CalendarScreen`（レイアウト）、`MonthCalendar`（日付セル）、`SettingsScreen`、`UnlockSlider`、`CustomDayEditor`、`CustomDayTransferUi`、`theme/`
-  - `data/` — `DayClassifier`（日付色・平日判定、画面色と平日通知で共用）、`SettingsRepository` / `UserSettings`、`CustomDayRule`、`CustomDayTransfer`（JSON 入出力）
+  - `data/` — `DayClassifier`（日付色・平日判定。画面色と平日通知で共用）、`SettingsRepository` / `UserSettings`、`CustomDayRule`、`CustomDayTransfer`（JSON 入出力）
   - `holiday/` — `HolidayRepository`（holidays-jp）、`KoyomiRepository`（暦 API・六曜）、`HolidayMerge`（祝日集合の統合）
   - `notify/` — `WeekdayNotifyPlanner`（純ロジック）、`WeekdayNotifyScheduler`、`WeekdayNotifyReceiver`（AlarmManager・再起動再スケジュール）
   - `discord/` — `DiscordNotifier`、`ThresholdAlertEvaluator`、`ThresholdFireTracker`
@@ -34,48 +34,63 @@ AI コーディングエージェント向けの作業メモ。仕様の正本�
 
 ## ビルド／テスト
 
-JDK 17 以上と Android SDK 36 が必要。必要なら `JAVA_HOME` を JDK 17 に合わせてから実行する。
+JDK 17 以上と Android SDK 36 が必要です。必要なら `JAVA_HOME` を JDK 17 に合わせてから実行してください。
 
 ```bash
 # デバッグ APK（設定画面は「<versionName> debug001」。末尾は -PappDebug= で上書き可）
 ./gradlew :app:assembleDebug
 # 出力: app/build/outputs/apk/debug/
 
-# ストア用 AAB（設定画面は「ver.<versionName>」。keystore.properties が必要。見本は keystore.properties.example）
+# ストア用 AAB（設定画面は「ver.<versionName>」。下記の自分用署名が必要）
 ./gradlew :app:bundleRelease -PappDebug=
 
-# 単体テスト
+# 単体テスト（コミット前に実行する）
 ./gradlew :app:testDebugUnitTest
 ```
 
-`versionCode` / `versionName` は `app/build.gradle.kts` の `defaultConfig`。`keystore.properties` が無い場合、release ビルドは debug 鍵で署名される。
+`versionCode` / `versionName` は `app/build.gradle.kts` の `defaultConfig` にあります。
+
+## 署名（自分の鍵を使う）
+
+リリース署名は **自分で用意したアップロード鍵** を使います。元リポジトリの鍵は含まれていません。
+
+1. `keystore.properties.example` を `keystore.properties` にコピーする。
+2. 自分の `.jks`（または同等のキーストア）を用意し、`storeFile` / `storePassword` / `keyAlias` / `keyPassword` を記入する。
+3. `keystore.properties` とキーストアファイルはコミットしない（`.gitignore` 済み）。
+
+`keystore.properties` が無い場合、release ビルドは debug 鍵で署名されます（ストア提出には使えません）。
+
+## 独自に配布する場合
+
+Google Play は `applicationId` でアプリを識別します。独自ビルドを公開するなら、元アプリと衝突しないよう次を変更してください。
+
+- `app/build.gradle.kts` の `applicationId`（必須）
+- 表示名（少なくとも `app/src/main/res/values/strings.xml` の `app_name`）
+
+`namespace` は現在 `applicationId` と同じ値です。変更する場合は Kotlin のパッケージ移動が必要です。`applicationId` だけ変えることもできます。
+
+[`PRIVACY.md`](PRIVACY.md) は **元アプリの** プライバシーポリシーです。独自配布するなら、自分の連絡先・アプリ名・実際の通信内容に合わせて書き換えてください。
+
+## 外部通信
+
+端末外への通信は次のとおりです（詳細は `PRIVACY.md`）。
+
+- 祝日: `https://holidays-jp.github.io/api/v1/<年>/date.json`（holidays-jp、MIT）
+- 六曜・祝日（「六曜を表示」オン時、または holidays-jp 失敗時のフォールバック）: `https://koyomi.zingsystem.com/api/`（暦 API）
+- 任意の Discord Webhook: 利用者が入力した URL への HTTP POST のみ。独自の通知サーバーはありません。
+
+通信先やデータの扱いを変えたら、配布用のプライバシーポリシーも更新してください。
 
 ## バージョン運用
 
-- `versionCode` は更新のたび（debug／クローズドテスト／本番を問わず）必ず +1 する。`versionName` から換算しない。
-- Google Play で一度使った `versionCode` は再利用できない。
-- `versionName` は別管理（表示用）。コードと名前を同時に変えなくてよい。
+- `versionCode` は更新のたび（内部配布／テスト／本番を問わず）必ず +1 する。`versionName` から換算しない。
+- Google Play に一度アップロードした `versionCode` は、同じ `applicationId` では再利用できない。
+- `versionName` は表示用で、別管理してよい。
 
-## 秘密情報
+## コミットしてよいもの／いけないもの
 
-公開リポジトリである。次はコミットしない（`.gitignore` 済み）:
+コミットしないもの: `keystore.properties`、`*.jks` / `*.keystore` などの署名鍵、`local.properties`、APK / AAB などのビルド成果物、実在の Webhook URL・トークン・パスワード・メールアドレス。
 
-- `keystore.properties`、`*.jks`、`*.keystore`、その他署名鍵
-- `local.properties`
-- APK / AAB などのビルド成果物
+挙動を変えたら [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) も更新する。カスタム休日／平日の JSON 形式は [`docs/CUSTOM_DAYS_IMPORT.md`](docs/CUSTOM_DAYS_IMPORT.md)。
 
-実在のメールアドレス、Webhook URL、トークン、パスワードをソース・ドキュメント・コミットメッセージに書かない。コミットの author / committer は GitHub の noreply（`ユーザー名@users.noreply.github.com`）を使う。
-
-## コミットと push
-
-現行のメッセージ形式は **`<versionName>: 内容`**（日本語）。例: `1.0.0: versionCode 21（Playが20を既使用のため）`。バージョンを上げないドキュメントのみの変更は、内容が分かる日本語（例: `AGENTS.md を追加`）でよい。
-
-force push は禁止。
-
-## 仕様の正本
-
-挙動の正本は [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)。仕様や挙動を変えたら同ファイルも更新する。カスタム休日／平日の JSON 形式は [`docs/CUSTOM_DAYS_IMPORT.md`](docs/CUSTOM_DAYS_IMPORT.md)。
-
-要件の細部が未指定なら、充電時計（Charge Clock）および既存コードの流儀に合わせつつ、実装前に「こう決めます」と具体案を提示して確認する。
-
-通信先やデータの扱いを変えたら [`PRIVACY.md`](PRIVACY.md) も整合させる（祝日・六曜の取得先、任意の Discord Webhook、権限、バックアップ対象など）。
+元リポジトリのコミットメッセージは `<versionName>: 内容`（日本語）が多いですが、フォーク先の運用は自由です。
